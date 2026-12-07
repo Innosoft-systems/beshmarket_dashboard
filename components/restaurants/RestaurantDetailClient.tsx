@@ -4,6 +4,7 @@ import { getFullImgUrl } from "@/lib/utils"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { RestaurantWalletPanel, type WalletData } from "./RestaurantWalletPanel"
 import { RestaurantOrdersPanel } from "./RestaurantOrdersPanel"
+import { RestaurantTurnoverPanel, type TurnoverData } from "./RestaurantTurnoverPanel"
 import type { Restaurant } from "@/types"
 import type { Order } from "@/types/order"
 
@@ -11,6 +12,7 @@ interface Props {
   restaurant: Restaurant
   wallet: WalletData | null
   orders: { data: Order[]; pagination: { totalPages: number; total: number } }
+  turnover: TurnoverData | null
 }
 
 const som = (value?: number) =>
@@ -36,7 +38,7 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
   )
 }
 
-export function RestaurantDetailClient({ restaurant, wallet, orders }: Props) {
+export function RestaurantDetailClient({ restaurant, wallet, orders, turnover }: Props) {
   const owner =
     restaurant.owner_id && typeof restaurant.owner_id === "object"
       ? restaurant.owner_id
@@ -86,6 +88,7 @@ export function RestaurantDetailClient({ restaurant, wallet, orders }: Props) {
           <TabsTrigger value="info">Ma&apos;lumot</TabsTrigger>
           <TabsTrigger value="wallet">Balans</TabsTrigger>
           <TabsTrigger value="orders">Buyurtmalar</TabsTrigger>
+          <TabsTrigger value="turnover">Aylanma</TabsTrigger>
         </TabsList>
 
         <TabsContent value="info">
@@ -158,6 +161,16 @@ export function RestaurantDetailClient({ restaurant, wallet, orders }: Props) {
 
         <TabsContent value="orders">
           <RestaurantOrdersPanel restaurantId={restaurant._id} initial={orders} />
+        </TabsContent>
+
+        <TabsContent value="turnover">
+          {turnover ? (
+            <RestaurantTurnoverPanel data={turnover} />
+          ) : (
+            <div className="rounded-xl border bg-card px-5 py-16 text-center text-sm text-muted-foreground">
+              Aylanmani yuklab bo&apos;lmadi
+            </div>
+          )}
         </TabsContent>
       </Tabs>
     </div>

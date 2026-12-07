@@ -54,6 +54,8 @@ export function DashboardCharts({ stats, courierStats, usersCount }: Props) {
     revenue_total: stats.revenue_total ?? 0,
     gmv_30d: stats.gmv_30d ?? 0,
     gmv_today: stats.gmv_today ?? 0,
+    gmv_total: stats.gmv_total ?? 0,
+    delivered_total: stats.delivered_total ?? 0,
     take_rate_30d: stats.take_rate_30d ?? 0,
     daily_trend: stats.daily_trend ?? [],
     top_restaurants: stats.top_restaurants ?? [],
@@ -117,7 +119,7 @@ export function DashboardCharts({ stats, courierStats, usersCount }: Props) {
   return (
     <div className="space-y-6">
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
         <KpiCard
           icon={ShoppingBag}
           label="Jami buyurtmalar"
@@ -131,6 +133,13 @@ export function DashboardCharts({ stats, courierStats, usersCount }: Props) {
           value={formatSum(safeStats.gmv_30d)}
           sub={`Bugun: ${formatSum(safeStats.gmv_today)} · mijozlar to'lagan`}
           color="border-emerald-500"
+        />
+        <KpiCard
+          icon={DollarSign}
+          label="Aylanma (butun davr)"
+          value={formatSum(safeStats.gmv_total)}
+          sub={`${safeStats.delivered_total.toLocaleString()} ta yetkazilgan buyurtma · ishga tushganidan beri`}
+          color="border-teal-500"
         />
         <KpiCard
           icon={DollarSign}

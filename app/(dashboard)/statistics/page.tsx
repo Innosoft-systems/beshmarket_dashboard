@@ -49,11 +49,34 @@ interface Financials {
   top_venues: (NamedRow & Bucket & { _id: string; type: string })[]
 }
 
-export default async function StatisticsPage() {
+type VenueRow = NamedRow & Bucket & { _id: string; type: string }
+
+interface VenueTurnover {
+  period: string
+  total: Bucket
+  venues: VenueRow[]
+}
+
+/** `30d`, `all` or a `YYYY-MM` month — the backend's TurnoverPeriodQueryDto. */
+const PERIOD_RE = /^(30d|all|\d{4}-(0[1-9]|1[0-2]))$/
+
+export default async function StatisticsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ period?: string }>
+}) {
+  const { period: requested } = await searchParams
+  const period = requested && PERIOD_RE.test(requested) ? requested : "30d"
+
   const token = await getAccessToken()
-  const res = await apiRequest<Financials>("/orders/stats/financials", {
-    accessToken: token,
-  }).catch(() => null)
+  const [res, venuesRes] = await Promise.all([
+    apiRequest<Financials>("/orders/stats/financials", {
+      accessToken: token,
+    }).catch(() => null),
+    apiRequest<VenueTurnover>(`/orders/stats/venues?period=${period}`, {
+      accessToken: token,
+    }).catch(() => null),
+  ])
 
   if (!res?.data) {
     return (
@@ -65,6 +88,10 @@ export default async function StatisticsPage() {
 
   const f = res.data
   const m = f.last_30
+  const all = f.all_time
+  // The table holds every month since launch; the charts keep the last year
+  // so the bars stay readable.
+  const lastYear = f.monthly.slice(-12)
 
   return (
     <div className="space-y-6 pb-10">
@@ -105,9 +132,29 @@ export default async function StatisticsPage() {
         />
       </section>
 
+      <section className="grid gap-4 sm:grid-cols-3">
+        <StatTile
+          label="Aylanma (butun davr)"
+          value={som(all.gmv)}
+          hint="platforma ishga tushganidan beri"
+          accent="income"
+        />
+        <StatTile
+          label="Buyurtmalar (butun davr)"
+          value={`${all.orders} ta`}
+          hint={`yetkazilgan · o'rtacha chek ${som(all.avg_check)}`}
+        />
+        <StatTile
+          label="Platforma daromadi (butun davr)"
+          value={som(all.platform_net)}
+          hint={`aylanmaning ${all.take_rate}%`}
+          accent="third"
+        />
+      </section>
+
       <section className="grid gap-4 lg:grid-cols-2">
-        <IncomeVsCostChart data={f.monthly} />
-        <IncomeBreakdownChart data={f.monthly} />
+        <IncomeVsCostChart data={lastYear} />
+        <IncomeBreakdownChart data={lastYear} />
       </section>
 
       <DailyGmvChart data={f.daily} />
@@ -122,8 +169,12 @@ export default async function StatisticsPage() {
       <FlowTable label="Oxirgi 30 kun" bucket={m} />
       <FlowTable label="Butun davr" bucket={f.all_time} />
 
-      <MonthlyTable rows={f.monthly} />
-      <VenueTable rows={f.top_venues} />
+      <MonthlyTable rows={f.monthly} total={all} />
+      <VenueTable
+        period={period}
+        months={f.monthly.map(row => row.period).reverse()}
+        data={venuesRes?.data ?? null}
+      />
     </div>
   )
 }
@@ -182,12 +233,14 @@ function FlowTable({ label, bucket }: { label: string; bucket: Bucket }) {
   )
 }
 
-function MonthlyTable({ rows }: { rows: PeriodRow[] }) {
+function MonthlyTable({ rows, total }: { rows: PeriodRow[]; total: Bucket }) {
   return (
     <section className="overflow-hidden rounded-xl border bg-card">
       <div className="border-b px-5 py-4">
         <h2 className="text-sm font-semibold">Oylar kesimida</h2>
-        <p className="mt-0.5 text-xs text-muted-foreground">Oxirgi 12 oy</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          Platforma ishga tushganidan beri. Oyni bosing — joylar kesimida ko&apos;rasiz.
+        </p>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
@@ -214,7 +267,14 @@ function MonthlyTable({ rows }: { rows: PeriodRow[] }) {
             ) : (
               rows.map(row => (
                 <tr key={row.period} className="border-b last:border-0">
-                  <td className="whitespace-nowrap px-5 py-2.5">{monthLabel(row.period)}</td>
+                  <td className="whitespace-nowrap px-5 py-2.5">
+                    <Link
+                      href={`/statistics?period=${row.period}#venues`}
+                      className="font-medium hover:underline"
+                    >
+                      {monthLabel(row.period)}
+                    </Link>
+                  </td>
                   <td className="px-5 py-2.5 text-right tabular-nums">{row.orders}</td>
                   <td className="px-5 py-2.5 text-right tabular-nums">{som(row.gmv)}</td>
                   <td className="px-5 py-2.5 text-right tabular-nums text-muted-foreground">{som(row.restaurant_earnings)}</td>
@@ -227,24 +287,71 @@ function MonthlyTable({ rows }: { rows: PeriodRow[] }) {
               ))
             )}
           </tbody>
+          {rows.length > 0 && (
+            <tfoot>
+              <tr className="border-t bg-muted/40 font-semibold">
+                <td className="px-5 py-2.5">Jami</td>
+                <td className="px-5 py-2.5 text-right tabular-nums">{total.orders}</td>
+                <td className="px-5 py-2.5 text-right tabular-nums">{som(total.gmv)}</td>
+                <td className="px-5 py-2.5 text-right tabular-nums">{som(total.restaurant_earnings)}</td>
+                <td className="px-5 py-2.5 text-right tabular-nums">{som(total.commission)}</td>
+                <td className="px-5 py-2.5 text-right tabular-nums">{som(total.service_fee)}</td>
+                <td className="px-5 py-2.5 text-right tabular-nums">{som(total.courier_payout)}</td>
+                <td className="px-5 py-2.5 text-right tabular-nums">{som(total.discount)}</td>
+                <td className="px-5 py-2.5 text-right tabular-nums">{som(total.platform_net)}</td>
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
     </section>
   )
 }
 
+function periodLabel(period: string): string {
+  if (period === "30d") return "Oxirgi 30 kun"
+  if (period === "all") return "Butun davr"
+  return monthLabel(period)
+}
+
+/** Every venue's turnover for the chosen period, with a period switcher. */
 function VenueTable({
-  rows,
+  period,
+  months,
+  data,
 }: {
-  rows: (NamedRow & Bucket & { _id: string; type: string })[]
+  period: string
+  months: string[]
+  data: VenueTurnover | null
 }) {
+  const options = ["30d", "all", ...months]
+  const rows = data?.venues ?? []
+
   return (
-    <section className="overflow-hidden rounded-xl border bg-card">
-      <div className="border-b px-5 py-4">
-        <h2 className="text-sm font-semibold">Joylar kesimida</h2>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          Oxirgi 30 kun, aylanma bo&apos;yicha eng yuqori 10 ta
-        </p>
+    <section id="venues" className="overflow-hidden rounded-xl border bg-card">
+      <div className="space-y-3 border-b px-5 py-4">
+        <div>
+          <h2 className="text-sm font-semibold">Joylar kesimida — {periodLabel(period)}</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Har bir joy, yetkazilgan buyurtmalar bo&apos;yicha. Aylanma komissiyadan oldingi summa.
+          </p>
+        </div>
+        <nav className="flex flex-wrap gap-1.5" aria-label="Davr">
+          {options.map(option => (
+            <Link
+              key={option}
+              href={`/statistics?period=${option}#venues`}
+              aria-current={option === period ? "page" : undefined}
+              className={`rounded-md border px-2.5 py-1 text-xs ${
+                option === period
+                  ? "border-foreground bg-foreground text-background"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {periodLabel(option)}
+            </Link>
+          ))}
+        </nav>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
@@ -253,15 +360,22 @@ function VenueTable({
               <th className="px-5 py-2.5 font-medium">Nomi</th>
               <th className="px-5 py-2.5 text-right font-medium">Buyurtma</th>
               <th className="px-5 py-2.5 text-right font-medium">Aylanma</th>
+              <th className="px-5 py-2.5 text-right font-medium">Mahsulotlar summasi</th>
               <th className="px-5 py-2.5 text-right font-medium">O&apos;rtacha chek</th>
               <th className="px-5 py-2.5 text-right font-medium">Joy daromadi</th>
               <th className="px-5 py-2.5 text-right font-medium">Komissiya</th>
             </tr>
           </thead>
           <tbody>
-            {rows.length === 0 ? (
+            {!data ? (
               <tr>
-                <td colSpan={6} className="px-5 py-10 text-center text-muted-foreground">
+                <td colSpan={7} className="px-5 py-10 text-center text-red-500">
+                  Joylar statistikasini yuklab bo&apos;lmadi
+                </td>
+              </tr>
+            ) : rows.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="px-5 py-10 text-center text-muted-foreground">
                   Ma&apos;lumot yo&apos;q
                 </td>
               </tr>
@@ -275,6 +389,7 @@ function VenueTable({
                   </td>
                   <td className="px-5 py-2.5 text-right tabular-nums">{row.orders}</td>
                   <td className="px-5 py-2.5 text-right tabular-nums">{som(row.gmv)}</td>
+                  <td className="px-5 py-2.5 text-right tabular-nums">{som(row.subtotal)}</td>
                   <td className="px-5 py-2.5 text-right tabular-nums text-muted-foreground">{som(row.avg_check)}</td>
                   <td className="px-5 py-2.5 text-right tabular-nums">{som(row.restaurant_earnings)}</td>
                   <td className="px-5 py-2.5 text-right tabular-nums text-muted-foreground">{som(row.commission)}</td>
@@ -282,6 +397,19 @@ function VenueTable({
               ))
             )}
           </tbody>
+          {data && rows.length > 0 && (
+            <tfoot>
+              <tr className="border-t bg-muted/40 font-semibold">
+                <td className="px-5 py-2.5">Jami ({rows.length} ta joy)</td>
+                <td className="px-5 py-2.5 text-right tabular-nums">{data.total.orders}</td>
+                <td className="px-5 py-2.5 text-right tabular-nums">{som(data.total.gmv)}</td>
+                <td className="px-5 py-2.5 text-right tabular-nums">{som(data.total.subtotal)}</td>
+                <td className="px-5 py-2.5 text-right tabular-nums">{som(data.total.avg_check)}</td>
+                <td className="px-5 py-2.5 text-right tabular-nums">{som(data.total.restaurant_earnings)}</td>
+                <td className="px-5 py-2.5 text-right tabular-nums">{som(data.total.commission)}</td>
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
     </section>

@@ -6,6 +6,7 @@ import { apiRequest } from "@/lib/api/client"
 import { buttonVariants } from "@/components/ui/button"
 import { RestaurantDetailClient } from "@/components/restaurants/RestaurantDetailClient"
 import type { WalletData } from "@/components/restaurants/RestaurantWalletPanel"
+import type { TurnoverData } from "@/components/restaurants/RestaurantTurnoverPanel"
 import type { Restaurant } from "@/types"
 import type { Order } from "@/types/order"
 
@@ -32,7 +33,7 @@ export default async function RestaurantDetailPage({
   // The wallet and the first page of orders are fetched alongside the venue so
   // the tabs are populated on first paint; either can fail without taking the
   // page down, since the venue itself is what the page is about.
-  const [restaurantRes, walletRes, ordersRes] = await Promise.all([
+  const [restaurantRes, walletRes, ordersRes, turnoverRes] = await Promise.all([
     apiRequest<Restaurant>(`/restaurants/admin/${id}`, { accessToken: token }).catch(
       () => null,
     ),
@@ -42,6 +43,9 @@ export default async function RestaurantDetailPage({
     apiRequest<OrdersPage>(`/orders?restaurant_id=${id}&page=1&limit=20`, {
       accessToken: token,
     }).catch(() => null),
+    apiRequest<TurnoverData>(`/orders/stats/venues/${id}`, { accessToken: token }).catch(
+      () => null,
+    ),
   ])
 
   if (!restaurantRes?.data) {
@@ -89,6 +93,7 @@ export default async function RestaurantDetailPage({
         restaurant={restaurantRes.data}
         wallet={walletRes?.data ?? null}
         orders={ordersRes?.data ?? EMPTY_ORDERS}
+        turnover={turnoverRes?.data ?? null}
       />
     </div>
   )

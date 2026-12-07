@@ -23,3 +23,9 @@ it("Mahsulotlar and 1C integratsiya are real links (no Base UI nativeButton erro
   expect(err.mock.calls.flat().join(" ")).not.toMatch(/nativeButton/)
   err.mockRestore()
 })
+
+it("fetches the venue's turnover history for the Aylanma tab", async () => {
+  api.mockReset().mockResolvedValue({ success: true, data: { _id: "r1", name: "Semya" } } as never)
+  render(await RestaurantDetailPage({ params: Promise.resolve({ id: "r1" }) }))
+  expect(api.mock.calls.map(c => c[0])).toContain("/orders/stats/venues/r1")
+})
