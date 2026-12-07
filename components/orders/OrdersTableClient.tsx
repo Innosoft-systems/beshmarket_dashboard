@@ -537,7 +537,12 @@ export function OrdersTableClient({
         const status = r._isGroup ? r.orders[0].status : r.status
         const createdAt = r.createdAt
         if (!r._isGroup && (status === "pending" || status === "accepted")) {
-          return <OrderTimer createdAt={createdAt} />
+          return (
+            <OrderTimer
+              createdAt={createdAt}
+              acceptDeadline={status === "pending" ? r.restaurant_accept_deadline : null}
+            />
+          )
         }
         const date = new Date(createdAt)
         const dateStr = `${String(date.getDate()).padStart(2, "0")}.${String(date.getMonth() + 1).padStart(2, "0")}.${date.getFullYear()}`

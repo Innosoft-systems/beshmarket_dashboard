@@ -4,8 +4,8 @@ import { DEFAULT_ORDER_SOUND_URL, fetchOrderSoundUrl } from "./order-sound"
 const RING_MS = 60_000
 /**
  * How long an order that could not ring keeps waiting for sound. The server
- * cancels an unanswered order after 2 minutes and says so on the socket; this
- * only bounds the wait when that message is lost.
+ * cancels an unanswered order once its restaurant_accept_deadline passes and
+ * says so on the socket; this only bounds the wait when that message is lost.
  */
 const WAITING_MS = 5 * 60_000
 /** An order that has waited this long for sound must not go unnoticed. */

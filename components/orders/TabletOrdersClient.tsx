@@ -35,6 +35,7 @@ import {
 import { getFullImgUrl } from "@/lib/utils"
 import { kitchenWording, type VenueType } from "@/lib/order-wording"
 import { stopOrderAlarm } from "@/lib/order-alarm"
+import { acceptCountdown } from "@/lib/accept-countdown"
 import type { Order } from "@/types"
 
 type QueueTab = "new" | "preparing" | "ready" | "completed"
@@ -98,15 +99,6 @@ function elapsed(value: string, now: number) {
   if (minutes < 60) return `${minutes} daq` 
   const hours = Math.floor(minutes / 60)
   return `${hours} soat ${minutes % 60} daq`
-}
-
-function acceptCountdown(deadline: string | null | undefined, now: number) {
-  if (!deadline || !now) return null
-  const seconds = Math.max(0, Math.ceil((new Date(deadline).getTime() - now) / 1000))
-  return {
-    label: seconds > 0 ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : "vaqt tugadi",
-    urgent: seconds <= 30,
-  }
 }
 
 function addressOf(order: Order) {

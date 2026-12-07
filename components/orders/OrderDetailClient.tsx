@@ -300,7 +300,9 @@ export function OrderDetailClient({
           <div className="flex items-center gap-3 flex-wrap">
             <h1 className="text-2xl font-semibold">{order.order_number}</h1>
             <StatusBadge status={order.status} />
-            {["pending", "accepted"].includes(order.status) && (
+            {/* A pending order with a deadline shows AcceptCountdown below instead. */}
+            {(order.status === "accepted" ||
+              (order.status === "pending" && !order.restaurant_accept_deadline)) && (
               <OrderTimer createdAt={order.createdAt} />
             )}
             <span className="text-sm text-muted-foreground">
