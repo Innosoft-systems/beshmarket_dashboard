@@ -93,7 +93,8 @@ function ActionsCell({
           </DropdownMenuItem>
           {/* Hiding (is_active) and open/close are for every venue type. An
               admin's open outranks the venue's panel going offline (village
-              power cuts): it stays open until someone closes it explicitly. */}
+              power cuts): it stays open until someone closes it, or until the
+              backend's nightly close at 02:00 Tashkent. */}
           <DropdownMenuItem onClick={() => { setActionType("visibility"); setConfirmOpen(true) }}>
             {restaurant.is_active
               ? <EyeOff className="h-4 w-4 mr-2 text-amber-600" />
@@ -136,7 +137,7 @@ function ActionsCell({
                 : `"${restaurant.name}" mijozlarga ko'rsatilsinmi?`
               : restaurant.is_open
               ? `"${restaurant.name}" ni yopishni xohlaysizmi?`
-              : `"${restaurant.name}" ni ochishni xohlaysizmi? Panel aloqasi uzilsa ham ochiq qoladi — faqat siz yoki joyning o'zi yopganda yopiladi.`
+              : `"${restaurant.name}" ni ochishni xohlaysizmi? Panel aloqasi uzilsa ham ochiq qoladi — siz yoki joyning o'zi yopganda, yoki kechasi 02:00 da avtomatik yopiladi.`
           }
           confirmLabel={actionType === "delete" ? "O'chirish" : "Tasdiqlash"}
           variant={actionType === "delete" ? "destructive" : "default"}

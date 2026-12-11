@@ -79,6 +79,7 @@ describe("RestaurantsTableClient: admin open", () => {
     await user.click(await screen.findByRole("menuitem", { name: /Ochish/ }))
     const dialog = await screen.findByRole("alertdialog").catch(() => screen.findByRole("dialog"))
     expect(dialog).toHaveTextContent("Panel aloqasi uzilsa ham ochiq qoladi")
+    expect(dialog).toHaveTextContent("kechasi 02:00 da avtomatik yopiladi")
     await user.click(within(dialog).getByRole("button", { name: "Tasdiqlash" }))
     await waitFor(() => expect(setOpen).toHaveBeenCalledWith("r1", true))
   })
