@@ -43,11 +43,11 @@ describe("RestaurantsTableClient: hiding a venue", () => {
     expect(screen.getByRole("menuitem", { name: /Yopish/ })).toBeInTheDocument()
   })
 
-  it("a market keeps 'Mijozlardan yashirish' only", async () => {
+  it("a market gets both 'Mijozlardan yashirish' and 'Yopish' too", async () => {
     render(<RestaurantsTableClient initialData={[venue({ name: "Korzinka", type: "market" })]} totalPages={1} currentPage={1} />)
     await openMenu("Korzinka")
     expect(await screen.findByRole("menuitem", { name: /Mijozlardan yashirish/ })).toBeInTheDocument()
-    expect(screen.queryByRole("menuitem", { name: /Yopish|Ochish/ })).not.toBeInTheDocument()
+    expect(screen.getByRole("menuitem", { name: /Yopish/ })).toBeInTheDocument()
   })
 
   it("hiding a restaurant asks first, explains orders stop, and calls the visibility action", async () => {
@@ -68,5 +68,39 @@ describe("RestaurantsTableClient: hiding a venue", () => {
     expect(within(row).getByText("Yashirin")).toBeInTheDocument()
     await openMenu("Semya")
     expect(await screen.findByRole("menuitem", { name: /Mijozlarga ko'rsatish/ })).toBeInTheDocument()
+  })
+})
+
+describe("RestaurantsTableClient: admin open", () => {
+  it.each(["restaurant", "market"] as const)("opening a closed %s says it stays open and asks for is_open=true", async (type) => {
+    setOpen.mockResolvedValue({ success: true })
+    render(<RestaurantsTableClient initialData={[venue({ type, is_open: false })]} totalPages={1} currentPage={1} />)
+    const user = await openMenu("Semya")
+    await user.click(await screen.findByRole("menuitem", { name: /Ochish/ }))
+    const dialog = await screen.findByRole("alertdialog").catch(() => screen.findByRole("dialog"))
+    expect(dialog).toHaveTextContent("Panel aloqasi uzilsa ham ochiq qoladi")
+    await user.click(within(dialog).getByRole("button", { name: "Tasdiqlash" }))
+    await waitFor(() => expect(setOpen).toHaveBeenCalledWith("r1", true))
+  })
+
+  it("shows 'Ochiq' with an 'Admin ochgan' badge for an admin-opened venue", () => {
+    render(<RestaurantsTableClient initialData={[venue({ is_open: true, opened_by_admin: true })]} totalPages={1} currentPage={1} />)
+    const row = screen.getByText("Semya").closest("tr")!
+    expect(within(row).getByText("Ochiq")).toBeInTheDocument()
+    expect(within(row).getByText("Admin ochgan")).toBeInTheDocument()
+  })
+
+  it("shows no 'Admin ochgan' badge for a venue its own panel opened, or a closed one", () => {
+    render(
+      <RestaurantsTableClient
+        initialData={[venue({ _id: "a", name: "Panel", is_open: true }), venue({ _id: "b", name: "Yopiq joy", is_open: false, opened_by_admin: true })]}
+        totalPages={1}
+        currentPage={1}
+      />,
+    )
+    expect(within(screen.getByText("Panel").closest("tr")!).queryByText("Admin ochgan")).not.toBeInTheDocument()
+    const closedRow = screen.getByText("Yopiq joy").closest("tr")!
+    expect(within(closedRow).getByText("Yopiq")).toBeInTheDocument()
+    expect(within(closedRow).queryByText("Admin ochgan")).not.toBeInTheDocument()
   })
 })

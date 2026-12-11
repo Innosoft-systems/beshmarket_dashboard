@@ -91,21 +91,19 @@ function ActionsCell({
             <ShoppingBag className="h-4 w-4 mr-2" />
             Mahsulotlar
           </DropdownMenuItem>
-          {/* Hiding (is_active) is for every venue type: the app stops listing
-              the venue and orders are refused. Open/close stays restaurant-only
-              (a market's hours are not driven from here). */}
+          {/* Hiding (is_active) and open/close are for every venue type. An
+              admin's open outranks the venue's panel going offline (village
+              power cuts): it stays open until someone closes it explicitly. */}
           <DropdownMenuItem onClick={() => { setActionType("visibility"); setConfirmOpen(true) }}>
             {restaurant.is_active
               ? <EyeOff className="h-4 w-4 mr-2 text-amber-600" />
               : <Eye className="h-4 w-4 mr-2 text-amber-600" />}
             {restaurant.is_active ? "Mijozlardan yashirish" : "Mijozlarga ko'rsatish"}
           </DropdownMenuItem>
-          {restaurant.type !== "market" && (
-            <DropdownMenuItem onClick={() => { setActionType("toggle"); setConfirmOpen(true) }}>
-              <Power className="h-4 w-4 mr-2 text-amber-600" />
-              {restaurant.is_open ? "Yopish" : "Ochish"}
-            </DropdownMenuItem>
-          )}
+          <DropdownMenuItem onClick={() => { setActionType("toggle"); setConfirmOpen(true) }}>
+            <Power className="h-4 w-4 mr-2 text-amber-600" />
+            {restaurant.is_open ? "Yopish" : "Ochish"}
+          </DropdownMenuItem>
           <DropdownMenuItem onClick={() => { setActionType("delete"); setConfirmOpen(true) }} className="text-red-600">
             <Trash2 className="h-4 w-4 mr-2" />
             O'chirish
@@ -136,7 +134,9 @@ function ActionsCell({
               ? restaurant.is_active
                 ? `"${restaurant.name}" mijozlardan yashirilsinmi? Ilovada ko'rinmaydi va yangi buyurtma qabul qilinmaydi.`
                 : `"${restaurant.name}" mijozlarga ko'rsatilsinmi?`
-              : `"${restaurant.name}" ni ${restaurant.is_open ? "yopish" : "ochish"}ni xohlaysizmi?`
+              : restaurant.is_open
+              ? `"${restaurant.name}" ni yopishni xohlaysizmi?`
+              : `"${restaurant.name}" ni ochishni xohlaysizmi? Panel aloqasi uzilsa ham ochiq qoladi — faqat siz yoki joyning o'zi yopganda yopiladi.`
           }
           confirmLabel={actionType === "delete" ? "O'chirish" : "Tasdiqlash"}
           variant={actionType === "delete" ? "destructive" : "default"}
@@ -237,6 +237,28 @@ export function RestaurantsTableClient({
           >
             {active ? "Ko'rinadi" : "Yashirin"}
           </Badge>
+        )
+      },
+    },
+    {
+      accessorKey: "is_open",
+      header: "Ish holati",
+      cell: ({ row }) => {
+        const { is_open: open, opened_by_admin: byAdmin } = row.original
+        return (
+          <div className="flex flex-wrap items-center gap-1">
+            <Badge
+              variant="secondary"
+              className={open ? "bg-green-100 text-green-700 border-green-200" : "bg-gray-100 text-gray-700 border-gray-200"}
+            >
+              {open ? "Ochiq" : "Yopiq"}
+            </Badge>
+            {open && byAdmin && (
+              <Badge variant="outline" className="border-amber-200 bg-amber-50 text-amber-700">
+                Admin ochgan
+              </Badge>
+            )}
+          </div>
         )
       },
     },

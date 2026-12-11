@@ -75,6 +75,9 @@ export function RestaurantDetailClient({ restaurant, wallet, orders, turnover }:
             <Badge tone={restaurant.is_open ? "good" : "muted"}>
               {restaurant.is_open ? "Ochiq" : "Yopiq"}
             </Badge>
+            {restaurant.is_open && restaurant.opened_by_admin && (
+              <Badge tone="warn">Admin ochgan</Badge>
+            )}
             <Badge tone={restaurant.status === "approved" ? "good" : "warn"}>
               {restaurant.status === "approved" ? "Tasdiqlangan" : restaurant.status}
             </Badge>

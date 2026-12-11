@@ -24,6 +24,8 @@ export interface Restaurant {
   is_open: boolean
   /** Closed by the presence sweep rather than by the owner. */
   auto_closed?: boolean
+  /** Opened by an admin: the presence sweep leaves it open until someone closes it. */
+  opened_by_admin?: boolean
   last_seen_at?: string | null;
   is_verified?: boolean;
   status?: string;
