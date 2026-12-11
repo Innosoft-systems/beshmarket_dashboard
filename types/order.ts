@@ -84,6 +84,8 @@ export interface Order {
   completed_at?: string
   status_history?: { status: string; changed_by_role: string; note?: string; created_at: string }[]
   createdAt: string
+  /** Sent back as expected_updated_at by the item editor, so a stale dialog gets 409. */
+  updatedAt?: string
   group_id?: string
 }
 

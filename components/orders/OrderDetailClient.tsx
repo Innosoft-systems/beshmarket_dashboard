@@ -12,6 +12,7 @@ import {
   Package,
   Clock,
   Printer,
+  PencilLine,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -37,6 +38,8 @@ import { kitchenStateOf, kitchenWording, venueTypeOf, type VenueType } from "@/l
 import { resolveBackHref } from "@/lib/order-period";
 import { isSafeInternalUrl } from "@/lib/utils/safe-url";
 import { stopOrderAlarm } from "@/lib/order-alarm";
+import { canEditOrderItems } from "@/lib/order-edit";
+import { EditOrderItemsDialog } from "@/components/orders/EditOrderItemsDialog";
 
 // Admin uchun ruxsat etilgan status o'tishlari
 const ADMIN_TRANSITIONS: Record<string, { value: string; label: string }[]> = {
@@ -191,6 +194,7 @@ export function OrderDetailClient({
   const [assigningCourier, setAssigningCourier] = useState(false);
   const [kitchenLoading, setKitchenLoading] = useState(false);
   const [receiptOpen, setReceiptOpen] = useState(false);
+  const [editItemsOpen, setEditItemsOpen] = useState(false);
 
   // Opening the order is what its alarm was asking for. Other orders ring on.
   useEffect(() => {
@@ -226,6 +230,8 @@ export function OrderDetailClient({
   const canMarkReady = orderLive && kitchenStatus !== "ready";
   const venueType = venueTypeOf(order.restaurant_id);
   const words = kitchenWording(venueType);
+  // Venue: until the courier picks the order up. Admin: until delivered.
+  const canEditItems = canEditOrderItems(order.status, scope);
 
   const CONFIRM_STATUSES = ["rejected", "delivered"];
 
@@ -322,6 +328,15 @@ export function OrderDetailClient({
         open={receiptOpen}
         onOpenChange={setReceiptOpen}
       />
+
+      {canEditItems && (
+        <EditOrderItemsDialog
+          order={order}
+          open={editItemsOpen}
+          onOpenChange={setEditItemsOpen}
+          onSaved={() => startTransition(() => router.refresh())}
+        />
+      )}
 
       {/* Actions */}
       {(available.length > 0 || canCancel || canMarkReady) && (
@@ -483,9 +498,19 @@ export function OrderDetailClient({
       <div className="rounded-xl border overflow-hidden">
         <div className="p-4 border-b flex items-center gap-2">
           <Package className="h-4 w-4 text-muted-foreground" />
-          <h3 className="font-medium text-sm">
+          <h3 className="font-medium text-sm flex-1">
             Mahsulotlar ({order.items?.length || 0} ta)
           </h3>
+          {canEditItems && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setEditItemsOpen(true)}
+              disabled={isPending}
+            >
+              <PencilLine className="h-4 w-4" /> Tarkibni o&apos;zgartirish
+            </Button>
+          )}
         </div>
         <table className="w-full text-sm">
           <thead>
@@ -499,7 +524,12 @@ export function OrderDetailClient({
           <tbody>
             {order.items?.map((item: any, i: number) => (
               <tr key={i} className="border-b last:border-0">
-                <td className="px-4 py-3">{item.product_name}</td>
+                <td className="px-4 py-3">
+                  {item.product_name}
+                  {item.variant_label && (
+                    <span className="text-muted-foreground"> ({item.variant_label})</span>
+                  )}
+                </td>
                 <td className="px-4 py-3 text-center">{item.quantity}</td>
                 <td className="px-4 py-3 text-right">
                   {item.unit_price?.toLocaleString()} so'm
