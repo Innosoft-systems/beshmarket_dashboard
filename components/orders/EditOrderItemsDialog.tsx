@@ -80,7 +80,7 @@ interface PreviewState {
 }
 
 function EditorBody({
-  order,
+  order: liveOrder,
   saving,
   setSaving,
   onClose,
@@ -93,6 +93,12 @@ function EditorBody({
   onClose: () => void
   onSaved: () => void
 }) {
+  // The order as it was when the dialog opened. The page refreshes the prop on
+  // every socket event; source_index values in the draft point into THIS
+  // order's items, so the request must carry this snapshot's updatedAt and the
+  // server answers 409 if the order moved in the meantime.
+  const [order] = useState(liveOrder)
+  const outdated = Boolean(liveOrder.updatedAt) && liveOrder.updatedAt !== order.updatedAt
   const original = useMemo(() => draftFromOrder(order.items ?? []), [order.items])
   const [draft, setDraft] = useState<DraftLine[]>(original)
   const [note, setNote] = useState("")
@@ -129,7 +135,7 @@ function EditorBody({
   const settled = !wantsPreview || current !== null
   const preview = current?.preview ?? null
   const previewError = current?.error ?? null
-  const canSave = wantsPreview && settled && !!preview?.allowed && !previewError && !saving
+  const canSave = wantsPreview && settled && !!preview?.allowed && !previewError && !saving && !outdated
 
   const save = async () => {
     setSaving(true)
@@ -158,6 +164,13 @@ function EditorBody({
           {order.order_number} · mijoz bilan kelishib, mahsulotni olib tashlang, almashtiring yoki qo&apos;shing.
         </DialogDescription>
       </DialogHeader>
+
+      {outdated && (
+        <p role="alert" className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          Buyurtma boshqa joyda o&apos;zgardi, oynani qayta oching.
+        </p>
+      )}
 
       {isOnline && (
         <p className="flex items-start gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800">

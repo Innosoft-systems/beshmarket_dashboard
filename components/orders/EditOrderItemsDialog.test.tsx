@@ -193,6 +193,45 @@ describe("EditOrderItemsDialog", () => {
     expect(saveButton()).toBeDisabled()
   })
 
+  it("a page refresh mid-edit does not move the draft onto the new order: the snapshot's updatedAt is sent", async () => {
+    const onSaved = jest.fn()
+    const props = { open: true, onOpenChange: jest.fn(), onSaved }
+    const { rerender } = render(<EditOrderItemsDialog order={order} {...props} />)
+    await userEvent.click(screen.getByRole("button", { name: "Pepsi 1.5Lni olib tashlash" }))
+
+    // router.refresh() after order.status.updated hands over a new prop object
+    // for the same version of the order: editing carries on.
+    rerender(<EditOrderItemsDialog order={{ ...order }} {...props} />)
+    await waitFor(() => expect(saveButton()).toBeEnabled())
+    await userEvent.click(saveButton())
+    expect(editMock).toHaveBeenLastCalledWith("o1", expect.objectContaining({
+      items: [{ source_index: 0, quantity: 2 }],
+      expected_updated_at: order.updatedAt,
+    }))
+  })
+
+  it("if the order changed elsewhere while open, says so, disables save and never sends the new updatedAt", async () => {
+    const props = { open: true, onOpenChange: jest.fn(), onSaved: jest.fn() }
+    const { rerender } = render(<EditOrderItemsDialog order={order} {...props} />)
+    await userEvent.click(screen.getByRole("button", { name: "Pepsi 1.5Lni olib tashlash" }))
+    await waitFor(() => expect(saveButton()).toBeEnabled())
+
+    // Someone else edited: the lines moved, and updatedAt changed.
+    const moved = {
+      ...order,
+      updatedAt: "2026-12-11T10:09:00.000Z",
+      items: [order.items[1], order.items[0]],
+    }
+    rerender(<EditOrderItemsDialog order={moved} {...props} />)
+
+    expect(screen.getByText(/Buyurtma boshqa joyda o'zgardi, oynani qayta oching/)).toBeInTheDocument()
+    expect(saveButton()).toBeDisabled()
+    // The draft still shows the order as opened.
+    expect(screen.getAllByTestId("draft-line").map((l) => l.textContent)).toEqual([expect.stringContaining("Lavash")])
+    for (const call of previewMock.mock.calls) expect(call[1].expected_updated_at).toBe(order.updatedAt)
+    expect(editMock).not.toHaveBeenCalled()
+  })
+
   it("a failed save keeps the dialog open with the server's message", async () => {
     editMock.mockResolvedValue({ success: false, error: "Buyurtma shu payt boshqa joyda o'zgardi." })
     const { onSaved, onOpenChange } = renderDialog()
