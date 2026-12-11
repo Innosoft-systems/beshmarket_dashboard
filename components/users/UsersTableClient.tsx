@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import Link from "next/link"
 import { useRouter, usePathname, useSearchParams } from "next/navigation"
 import { ColumnDef } from "@tanstack/react-table"
-import { Search, X, MoreHorizontal, ShieldBan, ShieldCheck, Trash2, Eye } from "lucide-react"
+import { Search, X, MoreHorizontal, ShieldBan, ShieldCheck, Trash2, Eye, Download } from "lucide-react"
 import { toast } from "sonner"
 import { User } from "@/types"
 import { DataTable } from "@/components/ui/data-table"
@@ -26,7 +26,14 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { formatDate, som } from "@/lib/format"
-import { blockUserAction, unblockUserAction, deleteUserAction } from "@/app/(dashboard)/users/actions"
+import { todayTashkent } from "@/lib/subscribers-period"
+import { usersSheetRows, USERS_SHEET_COLS } from "@/lib/users-export"
+import {
+  blockUserAction,
+  unblockUserAction,
+  deleteUserAction,
+  exportUsersAction,
+} from "@/app/(dashboard)/users/actions"
 
 const ROLES = [
   { value: "all", label: "Barcha rollar" },
@@ -49,8 +56,10 @@ const ROLE_STYLES: Record<string, string> = {
   restaurant: "bg-emerald-100 text-emerald-700 border-emerald-200",
 }
 
+const roleLabel = (role: string) => ROLES.find((r) => r.value === role)?.label ?? role
+
 function RoleBadge({ role }: { role: string }) {
-  const label = ROLES.find((r) => r.value === role)?.label ?? role
+  const label = roleLabel(role)
   return (
     <Badge variant="outline" className={ROLE_STYLES[role] || ""}>
       {label}
@@ -198,6 +207,38 @@ export function UsersTableClient({
     startTransition(() => {
       router.refresh()
     })
+  }
+
+  const [exporting, setExporting] = useState(false)
+
+  // Whole filtered list, not just this page: the server action pages through GET /users.
+  const handleExport = async () => {
+    setExporting(true)
+    try {
+      const XLSX = await import("xlsx")
+      const result = await exportUsersAction({
+        search: filters.search,
+        role: filters.role,
+        is_blocked: filters.is_blocked,
+      })
+      if (!result.success) throw new Error(result.error)
+      if (!result.data.length) {
+        toast.error("Eksport uchun foydalanuvchi topilmadi")
+        return
+      }
+
+      const ws = XLSX.utils.json_to_sheet(usersSheetRows(result.data, roleLabel))
+      ws["!cols"] = USERS_SHEET_COLS
+      const wb = XLSX.utils.book_new()
+      XLSX.utils.book_append_sheet(wb, ws, "Foydalanuvchilar")
+
+      XLSX.writeFile(wb, `foydalanuvchilar_${todayTashkent()}.xlsx`)
+      toast.success(`${result.data.length} ta foydalanuvchi eksport qilindi`)
+    } catch (e: unknown) {
+      toast.error(e instanceof Error && e.message ? e.message : "Eksport xatoligi")
+    } finally {
+      setExporting(false)
+    }
   }
 
   useEffect(() => {
@@ -348,6 +389,11 @@ export function UsersTableClient({
             Tozalash
           </Button>
         )}
+
+        <Button variant="outline" size="lg" onClick={handleExport} disabled={exporting} className="ml-auto">
+          <Download className="h-4 w-4 mr-1" />
+          {exporting ? "Yuklanmoqda..." : "Excel"}
+        </Button>
       </div>
 
       <DataTable

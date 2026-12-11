@@ -1,1 +1,1 @@
-export { blockUserAction, unblockUserAction, deleteUserAction } from "@/lib/actions/users";
+export { blockUserAction, unblockUserAction, deleteUserAction, exportUsersAction } from "@/lib/actions/users";
