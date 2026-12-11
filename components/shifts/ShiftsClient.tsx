@@ -130,9 +130,9 @@ export function ShiftsClient({ initialData, initialFilters, stats }: Props) {
       </div>
 
       {/* Table */}
-      // overflow-x-auto, not hidden: hidden simply cut the columns that did
-      // not fit with no way to reach them. The min width stops the rest from
-      // squeezing into three-line cells before the scrollbar appears.
+      {/* overflow-x-auto, not hidden: hidden simply cut the columns that did
+          not fit with no way to reach them. The min width stops the rest from
+          squeezing into three-line cells before the scrollbar appears. */}
       <div className="rounded-xl border overflow-x-auto">
         <table className="w-full text-sm min-w-[880px]">
           <thead>
