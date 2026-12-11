@@ -357,6 +357,7 @@ export function UsersTableClient({
         currentPage={currentPage}
         onPageChange={(page) => navigate({ page: page.toString() })}
         isLoading={isPending}
+        enablePageJump
       />
     </div>
   )
